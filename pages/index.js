@@ -7,7 +7,6 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
-  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -37,6 +36,20 @@ const DIM = '#3d5a7a';
 const DIMR = '#1a3050';
 const TXT = '#dde8f5';
 const BLU = '#38bdf8';
+
+function getLivePrice(live, fallback = 0) {
+  if (!live) return fallback;
+  if (typeof live.price === 'number') return live.price;
+  if (typeof live.p === 'number') return live.p;
+  return fallback;
+}
+
+function getLiveChangePct(live, fallback = 0) {
+  if (!live) return fallback;
+  if (typeof live.percent === 'number') return live.percent;
+  if (typeof live.ch === 'number') return live.ch;
+  return fallback;
+}
 
 function calcEMA(vals, n) {
   if (!vals?.length) return [];
@@ -348,8 +361,8 @@ function TooltipCard({ active, payload, label }) {
 
 function MiniCard({ stock, live, series, selected, onClick }) {
   const inds = series?.inds || [];
-  const price = live?.p ?? inds.at(-1)?.c ?? 0;
-  const change = live?.ch ?? 0;
+  const price = getLivePrice(live, inds.at(-1)?.c ?? 0);
+  const change = getLiveChangePct(live, 0);
   const score = calcScore(inds).score;
   const sig = getSig(score);
   const plan = getPlan(stock, inds, price);
@@ -421,8 +434,8 @@ function Detail({ stock, live, series, news, aiCache, setAiCache }) {
 
   const inds = series?.inds || [];
   const bars = series?.bars || [];
-  const price = live?.p ?? inds.at(-1)?.c ?? 0;
-  const change = live?.ch ?? 0;
+  const price = getLivePrice(live, inds.at(-1)?.c ?? 0);
+  const change = getLiveChangePct(live, 0);
   const last = inds.at(-1);
   const score = calcScore(inds);
   const sig = getSig(score.score);
@@ -775,7 +788,7 @@ export default function Home() {
     for (const s of STOCKS) {
       const base = series[s.t];
       if (!base) continue;
-      const p = quotes[s.t]?.p;
+      const p = getLivePrice(quotes[s.t], null);
       if (!p) { out[s.t] = base; continue; }
       const bars = base.bars.slice();
       if (bars.length) {
@@ -797,7 +810,7 @@ export default function Home() {
     for (const s of STOCKS) {
       const ser = mergedSeries[s.t];
       const inds = ser?.inds || [];
-      const price = quotes[s.t]?.p ?? inds.at(-1)?.c ?? 0;
+      const price = getLivePrice(quotes[s.t], inds.at(-1)?.c ?? 0);
       out[s.t] = {
         score: calcScore(inds).score,
         rr: getPlan(s, inds, price).rr,
@@ -809,7 +822,7 @@ export default function Home() {
   const sorted = useMemo(() => {
     return [...STOCKS].sort((a, b) => {
       if (sort === 'score') return (metrics[b.t]?.score ?? 0) - (metrics[a.t]?.score ?? 0);
-      if (sort === 'change') return (quotes[b.t]?.ch ?? 0) - (quotes[a.t]?.ch ?? 0);
+      if (sort === 'change') return getLiveChangePct(quotes[b.t], 0) - getLiveChangePct(quotes[a.t], 0);
       if (sort === 'rr') return (metrics[b.t]?.rr ?? 0) - (metrics[a.t]?.rr ?? 0);
       if (sort === 'vol') return (mergedSeries[b.t]?.bars?.at(-1)?.vol ?? 0) - (mergedSeries[a.t]?.bars?.at(-1)?.vol ?? 0);
       return 0;
